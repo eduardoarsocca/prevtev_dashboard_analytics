@@ -1,0 +1,25 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Ambiente
+.env
+*.env
+
+# Firebase credentials
+*serviceAccount*.json
+*firebase*credentials*.json
+
+# IDE e OS
+.vscode/
+.idea/
+*.log
+.DS_Store
+Thumbs.db
