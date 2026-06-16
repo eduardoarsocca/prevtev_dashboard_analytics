@@ -11,6 +11,7 @@ dependencies = [
     "httpx>=0.28.1",
     "numpy==2.4.6",
     "pandas==2.2.2",
+    "pathlib>=1.0.1",
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.1",
     "pytest>=9.1.0",

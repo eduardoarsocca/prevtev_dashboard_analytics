@@ -10,6 +10,7 @@ Responsabilidades:
 
 import json
 import os
+from pathlib import Path
 from datetime import datetime
 from backend.core.firebase import get_database
 from backend.core.config import settings
@@ -64,10 +65,10 @@ def _salvar_bronze(payload: dict, colecao: str) -> None:
         colecao (str): Nome da coleção para organizar os arquivos.
     """
 
-    path = os.path.join(settings.DATA_PATH, "bronze") # Define o caminho para a camada bronze
+    path = Path(settings.DATA_PATH) / "bronze" # Define o caminho para a camada bronze
     os.makedirs(path, exist_ok=True) # Garante que o diretório exista
 
-    filepath = os.path.join(path, f"{colecao}.json") # Define o caminho completo do arquivo
+    filepath = path / f"{colecao}.json" # Define o caminho completo do arquivo
     with open(filepath, "w", encoding="utf-8") as f:
         json.dump(payload,  f, ensure_ascii=False, indent=2, default=str) # Salva o JSON bruto na camada bronze
     logger.info(f"[BRONZE] Dados salvos na camada bronze: {filepath}")
@@ -83,7 +84,15 @@ def ler_bronze(colecao: str) -> dict:
     """
 
     colecao = colecao or settings.BRONZE_COLLECTION
-    filepath = os.path.join(settings.DATA_PATH, "bronze", f"{colecao}.json") # Define o caminho completo do arquivo
-    with open(filepath, "r", encoding="utf-8") as f:
-        return json.load(f) # Lê o JSON bruto da camada bronze e retorna como dict
-
+    filepath = Path(settings.DATA_PATH) / "bronze" / f"{colecao}.json" # Define o caminho completo do arquivo
+    
+    if not filepath.exists():
+        logger.warning(f"[BRONZE] Arquivo {filepath} não encontrado. Retornando dict vazio.")
+        return {} # Retorna um dict vazio se o arquivo não existir
+    
+    try:
+        with open(filepath, "r", encoding="utf-8") as f:
+            return json.load(f) # Lê o JSON bruto da camada bronze e retorna como dict
+    except Exception as e:
+        logger.error(f"[BRONZE] Erro inesperado ao ler o arquivo {filepath}: {e}")
+        return {} # Retorna um dict vazio em caso de erro ao ler

@@ -11,6 +11,7 @@ Responsabilidades:
 import os
 import pandas as pd
 import numpy as np
+from pathlib import Path
 from backend.core.config import settings
 from backend.core.logger import get_logger
 from backend.pipeline.bronze import extrair
@@ -47,7 +48,7 @@ def transformar(dados_bronze: dict) -> pd.DataFrame:
     logger.info(f"[SILVER] Enriquecimento concluído.")
 
 
-    _salver_silver(df)
+    _salvar_silver(df)
 
 
     logger.info(f"[SILVER]: Transformação e armazenamento na camada Silver concluídos com sucesso. {len(df)} linhas e {len(df.columns)} colunas.")
@@ -81,3 +82,69 @@ def _limpar(df: pd.DataFrame) -> pd.DataFrame:
         }) 
     return df
 
+def _tipar(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Aplica tipagem correta:
+        - Converte colunas de data para datetime
+        - Converte colunas numéricas para float ou int
+    """
+    if 'data' in df.columns:
+        df['data'] = pd.to_datetime(df['data'], errors='coerce') # Converte colunas de data para datetime
+    
+    if 'valor' in df.columns:
+        df['valor'] = pd.to_numeric(df['valor'], errors='coerce') # Converte colunas numéricas para float ou int
+
+    if "quantidade" in df.columns:
+        df['quantidade'] = pd.to_numeric(df['quantidade'], errors='coerce') # Converte colunas numéricas para float ou int
+    
+    return df
+
+
+def _enriquecer(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Enriquecer os dados com novas colunas ou informações:
+    - Extrai ano, mês, dia da semana, trimestre de colunas de data
+    """
+    if "data" in df.columns:
+        df['ano'] = df['data'].dt.year
+        df['mes'] = df['data'].dt.month
+        df['mes_ano'] = df['data'].dt.to_period("M").astype(str)
+        df['dia_semana'] = df['data'].dt.day_name()
+        df['trimestre'] = df['data'].dt.quarter
+    return df
+
+def _salvar_silver(df:pd.DataFrame) -> None:
+    """
+    Salva o DataFrame transformado na camada Silver:
+    - Define o caminho para a camada Silver
+    - Cria o diretório se não existir
+    - Salva o DataFrame em formato Parquet
+    """
+    path = os.path.join(settings.DATA_PATH, "silver") # Define o caminho para a camada Silver
+    os.makedirs(path, exist_ok=True) # Cria o diretório se não existir
+
+    filepath = os.path.join(path, 'clean.parquet') # Define o nome do arquivo Parquet
+    df.to_parquet(filepath, index=False) # Salva o DataFrame em formato Parquet
+    logger.debug(f"[SILVER]: Salvo em {filepath} com sucesso.") # Log de debug para confirmar que o arquivo foi salvo corretamente
+
+
+def ler_silver() -> pd.DataFrame:
+    """
+    Lê o DataFrame da camada Silver:
+    - Define o caminho para o arquivo Parquet
+    - Verifica se o arquivo existe
+    - Retorna o DataFrame lido ou um DataFrame vazio se o arquivo não existir
+    """
+    filepath = Path(settings.DATA_PATH) / "silver" / "clean.parquet" # Define o caminho para o arquivo Parquet
+    
+    if not filepath.exists():
+        logger.warning(f"[SILVER]: Arquivo {filepath} não encontrado. Retornando DataFrame vazio.")
+        return pd.DataFrame() # Retorna um DataFrame vazio se o arquivo não existir
+    
+    try:
+        df = pd.read_parquet(filepath) # Lê o DataFrame do arquivo Parquet
+        logger.info(f"[SILVER]: Arquivo {filepath} lido com sucesso. {len(df)} registros carregados.")
+        return df
+    except Exception as e:
+        logger.error(f"[SILVER]: Erro inesperado ao ler o arquivo {filepath}: {e}")
+        return pd.DataFrame() # Retorna um DataFrame vazio em caso de erro ao ler
